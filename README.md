@@ -40,7 +40,9 @@ npm run dev
 
 Run `npm run dev`, then open `/admin` (or use the shield icon in the site navigation)
 to manage project details, galleries, and cover images. The first visit lets you create
-a username and password for this browser.
+a username and password for this browser. Save the one-time recovery code shown after
+setup; use **Forgot password?** on the sign-in form to reset the password. A successful
+reset replaces the recovery code.
 
 Uploads are written into `public/uploads/`, and project details into
 `public/portfolio.json`. These become normal Git working-tree changes; review, commit,

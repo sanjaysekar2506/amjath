@@ -15,8 +15,10 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import {
   createAdminAccount,
+  ensureAdminRecoveryCode,
   hasAdminAccount,
   isAdminSignedIn,
+  resetAdminPassword,
   signInAdmin,
   signOutAdmin,
 } from "@/lib/admin-auth";
@@ -43,6 +45,11 @@ const Admin = () => {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [resetMode, setResetMode] = useState(false);
+  const [recoveryCodeInput, setRecoveryCodeInput] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
   const [authError, setAuthError] = useState("");
   const [projects, setProjects] = useState<PortfolioProject[]>(defaultProjects);
   const [draft, setDraft] = useState<PortfolioProject | null>(null);
@@ -81,8 +88,9 @@ const Admin = () => {
     }
 
     try {
+      let newRecoveryCode: string | null = null;
       if (!accountExists) {
-        await createAdminAccount(username, password);
+        newRecoveryCode = await createAdminAccount(username, password);
         setAccountExists(true);
       }
       const signedIn = await signInAdmin(username, password);
@@ -90,12 +98,56 @@ const Admin = () => {
         setAuthError("That username or password isn't correct.");
         return;
       }
+      const recoveryCodeForOlderAccount = await ensureAdminRecoveryCode();
+      setRecoveryCode(newRecoveryCode ?? recoveryCodeForOlderAccount);
       setAuthenticated(true);
       setPassword("");
       setConfirmPassword("");
     } catch (error) {
       console.error("Admin sign-in failed.", error);
       setAuthError("Sign-in couldn't be completed in this browser. Check browser storage and try again.");
+    }
+  };
+
+  const handlePasswordReset = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setAuthError("");
+
+    if (newPassword.length < 8) {
+      setAuthError("Choose a password with at least 8 characters.");
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setAuthError("Those passwords don't match.");
+      return;
+    }
+
+    try {
+      const replacementRecoveryCode = await resetAdminPassword(username, recoveryCodeInput, newPassword);
+      if (!replacementRecoveryCode) {
+        setAuthError("That username or recovery code isn't correct.");
+        return;
+      }
+
+      setRecoveryCode(replacementRecoveryCode);
+      setAuthenticated(true);
+      setRecoveryCodeInput("");
+      setNewPassword("");
+      setConfirmNewPassword("");
+    } catch (error) {
+      console.error("Password reset failed.", error);
+      setAuthError("Password reset couldn't be completed in this browser.");
+    }
+  };
+
+  const copyRecoveryCode = async () => {
+    if (!recoveryCode) return;
+    try {
+      await navigator.clipboard.writeText(recoveryCode);
+      toast.success("Recovery code copied.");
+    } catch (error) {
+      console.error("Could not copy the recovery code.", error);
+      toast.error("Copy is unavailable. Select the code and copy it manually.");
     }
   };
 
@@ -207,14 +259,18 @@ const Admin = () => {
             {accountExists ? <LockKeyhole size={21} /> : <ShieldCheck size={22} />}
           </div>
           <p className="mb-2 text-xs font-medium uppercase tracking-[0.2em] text-primary">Bamboo Bricks</p>
-          <h1 className="font-serif text-3xl">{accountExists ? "Welcome back" : "Set up your admin"}</h1>
+          <h1 className="font-serif text-3xl">
+            {resetMode ? "Reset your password" : accountExists ? "Welcome back" : "Set up your admin"}
+          </h1>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">
-            {accountExists
-              ? "Sign in to manage your portfolio and project galleries."
-              : "Create a username and password for this browser to get started."}
+            {resetMode
+              ? "Enter your recovery code and choose a new password."
+              : accountExists
+                ? "Sign in to manage your portfolio and project galleries."
+                : "Create a username and password for this browser to get started."}
           </p>
 
-          <form onSubmit={handleAuth} className="mt-8 space-y-5">
+          <form onSubmit={resetMode ? handlePasswordReset : handleAuth} className="mt-8 space-y-5">
             <label className="block text-sm font-medium">
               Username
               <input
@@ -225,18 +281,57 @@ const Admin = () => {
                 className="mt-2 h-12 w-full rounded-lg border border-border bg-background px-3 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
               />
             </label>
-            <label className="block text-sm font-medium">
-              Password
-              <input
-                autoComplete={accountExists ? "current-password" : "new-password"}
-                required
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                className="mt-2 h-12 w-full rounded-lg border border-border bg-background px-3 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
-              />
-            </label>
-            {!accountExists && (
+            {resetMode ? (
+              <>
+                <label className="block text-sm font-medium">
+                  Recovery code
+                  <input
+                    autoComplete="off"
+                    required
+                    value={recoveryCodeInput}
+                    onChange={(event) => setRecoveryCodeInput(event.target.value)}
+                    className="mt-2 h-12 w-full rounded-lg border border-border bg-background px-3 font-mono uppercase tracking-wider outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+                  />
+                </label>
+                <label className="block text-sm font-medium">
+                  New password
+                  <input
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    type="password"
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    className="mt-2 h-12 w-full rounded-lg border border-border bg-background px-3 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+                  />
+                </label>
+                <label className="block text-sm font-medium">
+                  Confirm new password
+                  <input
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    type="password"
+                    value={confirmNewPassword}
+                    onChange={(event) => setConfirmNewPassword(event.target.value)}
+                    className="mt-2 h-12 w-full rounded-lg border border-border bg-background px-3 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+                  />
+                </label>
+              </>
+            ) : (
+              <>
+                <label className="block text-sm font-medium">
+                  Password
+                  <input
+                    autoComplete={accountExists ? "current-password" : "new-password"}
+                    required
+                    type="password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    className="mt-2 h-12 w-full rounded-lg border border-border bg-background px-3 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+                  />
+                </label>
+                {!accountExists && (
               <label className="block text-sm font-medium">
                 Confirm password
                 <input
@@ -248,16 +343,29 @@ const Admin = () => {
                   className="mt-2 h-12 w-full rounded-lg border border-border bg-background px-3 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
                 />
               </label>
+                )}
+              </>
             )}
             {authError && <p role="alert" className="text-sm text-destructive">{authError}</p>}
             <button type="submit" className="btn-luxury w-full !rounded-lg !py-3">
-              {accountExists ? "Sign in" : "Create admin account"}
+              {resetMode ? "Reset password" : accountExists ? "Sign in" : "Create admin account"}
             </button>
           </form>
 
+          {accountExists && (
+            <button
+              type="button"
+              onClick={() => { setResetMode((current) => !current); setAuthError(""); }}
+              className="mt-4 text-sm font-medium text-primary underline-offset-4 hover:underline"
+            >
+              {resetMode ? "Back to sign in" : "Forgot password?"}
+            </button>
+          )}
+
           <p className="mt-6 border-t border-border pt-5 text-xs leading-5 text-muted-foreground">
             Your login is stored in this browser. Uploads and portfolio data are written to the project
-            only while its local dev server is running; commit and deploy those files to publish changes.
+            only while its local dev server is running. Keep your recovery code somewhere safe; it is
+            needed to reset your password and is shown only once each time it is replaced.
           </p>
         </section>
       </main>
@@ -282,6 +390,7 @@ const Admin = () => {
               View website <ArrowUpRight size={15} />
             </Link>
             <button
+              aria-label="Sign out"
               onClick={() => { signOutAdmin(); setAuthenticated(false); }}
               className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted"
             >
@@ -309,7 +418,7 @@ const Admin = () => {
           {[
             { label: "Projects", value: projects.length, icon: LayoutDashboard },
             { label: "Gallery images", value: projects.reduce((total, project) => total + project.images.length, 0), icon: Images },
-            { label: "Storage", value: "Git working tree", icon: ShieldCheck },
+            // { label: "Storage", value: "Git working tree", icon: ShieldCheck },
           ].map(({ label, value, icon: Icon }) => (
             <div key={label} className="flex items-center gap-4 rounded-xl border border-[#e8e4dc] bg-white p-4">
               <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#f5f2ec] text-primary"><Icon size={18} /></span>
@@ -473,6 +582,45 @@ const Admin = () => {
           <LockKeyhole size={13} /> Admin sign-in is stored in this browser; content files are version controlled
         </p>
       </main>
+      {recoveryCode && (
+        <div className="fixed inset-0 z-[60] grid place-items-center bg-black/45 p-4">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="recovery-code-title"
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl md:p-8"
+          >
+            <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-[#f0ece4] text-primary">
+              <ShieldCheck size={22} />
+            </div>
+            <p className="text-xs font-medium uppercase tracking-[0.18em] text-primary">Save this code</p>
+            <h2 id="recovery-code-title" className="mt-2 font-serif text-2xl">Your recovery code</h2>
+            <p className="mt-3 text-sm leading-6 text-muted-foreground">
+              Store it somewhere safe. It is shown only once and is required to reset your password.
+              Resetting your password replaces this code.
+            </p>
+            <code className="mt-5 block select-all rounded-lg border border-border bg-[#f8f6f2] px-4 py-4 text-center font-mono text-lg font-semibold tracking-widest text-foreground">
+              {recoveryCode}
+            </code>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={copyRecoveryCode}
+                className="rounded-lg border border-border px-4 py-3 text-sm font-medium hover:bg-muted"
+              >
+                Copy recovery code
+              </button>
+              <button
+                type="button"
+                onClick={() => setRecoveryCode(null)}
+                className="btn-luxury !rounded-lg !py-3"
+              >
+                I saved my code
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 };
