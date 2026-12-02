@@ -36,6 +36,19 @@ npm i
 npm run dev
 ```
 
+## Portfolio admin
+
+Run `npm run dev`, then open `/admin` (or use the shield icon in the site navigation)
+to manage project details, galleries, and cover images. The first visit lets you create
+a username and password for this browser.
+
+Uploads are written into `public/uploads/`, and project details into
+`public/portfolio.json`. These become normal Git working-tree changes; review, commit,
+and push them to publish. The upload endpoint is available only on the local Vite
+development server, so uploads from a deployed static site are not supported. The
+admin login itself is browser-only and is not server-secured. Use a backend with
+server-side authentication and shared storage for production uploads or team access.
+
 **Edit a file directly in GitHub**
 
 - Navigate to the desired file(s).

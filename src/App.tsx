@@ -10,6 +10,7 @@ import Works from "./pages/Works";
 import NotFound from "./pages/NotFound";
 import FloatingQuote from "@/components/FloatingQuote";
 import Gallery from "./pages/Gallery";
+import Admin from "./pages/Admin";
 // import IdeasByRoom from "./components/IdeasByRoom";
 // import Gallery from "./pages/Gallery";
 
@@ -29,14 +30,14 @@ const App = () => (
         <Route path="/gallery/:slug" element={<Gallery />} /> }
         {/* What We Offer */}
         <Route path="/gallery/:slug" element={<Gallery />} />
+        <Route path="/admin" element={<Admin />} />
 
         <Route path="/what-we-offer" element={<WhatWeOffer />} />
           {/* KEEP THIS LAST */}
           <Route path="*" element={<NotFound />} />
         </Routes>
+          <FloatingQuote />
       </BrowserRouter>
-           {/* FLOATING WIDGET — GLOBAL */}
-      <FloatingQuote />
     </TooltipProvider>
   </QueryClientProvider>
 );

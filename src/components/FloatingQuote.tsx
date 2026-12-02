@@ -1,7 +1,11 @@
 import { useState } from "react";
+import { useLocation } from "react-router-dom";
 
 const FloatingQuote = () => {
   const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+
+  if (pathname.startsWith("/admin")) return null;
 
   // ✅ WhatsApp prefilled message
   const whatsappMessage = encodeURIComponent(

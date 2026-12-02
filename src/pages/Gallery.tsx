@@ -1,5 +1,6 @@
 import { useParams, useNavigate } from "react-router-dom";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { loadPortfolio, type PortfolioProject } from "@/lib/portfolio";
 
 /*
 🔥 Auto import ALL gallery images
@@ -7,22 +8,32 @@ import { useMemo, useState } from "react";
 const allImages = import.meta.glob(
   "/src/images/gallery/**/*.{jpg,jpeg,png,webp}",
   { eager: true }
-);
+) as Record<string, { default: string }>;
 
 const Gallery = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
 
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [project, setProject] = useState<PortfolioProject | null>(null);
+
+  useEffect(() => {
+    loadPortfolio()
+      .then((projects) => setProject(projects.find((item) => item.slug === slug) ?? null))
+      .catch((error: unknown) => {
+        console.error("Could not load gallery project.", error);
+      });
+  }, [slug]);
 
   const images = useMemo(() => {
     if (!slug) return [];
+    if (project?.slug === slug) return project.images;
 
     return Object.entries(allImages)
       .filter(([path]) => path.includes(slug))
       .sort(([a], [b]) => a.localeCompare(b)) // 🔥 clean order
-      .map(([, mod]: any) => mod.default);
-  }, [slug]);
+      .map(([, mod]) => mod.default);
+  }, [project, slug]);
 
   return (
     <section className="p-6">
@@ -37,7 +48,7 @@ const Gallery = () => {
 
       {/* Title */}
       <h1 className="text-2xl font-semibold mb-6 capitalize">
-        {(slug ?? "").split("-").join(" ")}
+        {project?.title ?? (slug ?? "").split("-").join(" ")}
       </h1>
 
       {images.length === 0 ? (

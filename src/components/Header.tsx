@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
+import { Shield } from "lucide-react";
 import logo from "@/assets/logo_2-removebg-preview.png"; 
 // or "../assets/logo.svg" if you’re not using aliases
 
@@ -54,6 +56,14 @@ const Header = () => {
               {link.label}
             </a>
           ))}
+          <Link
+            to="/admin"
+            aria-label="Admin sign in"
+            title="Admin sign in"
+            className="text-muted-foreground hover:text-primary transition-colors"
+          >
+            <Shield size={18} strokeWidth={1.7} />
+          </Link>
         </nav>
 
         {/* Mobile Menu Button */}
@@ -99,6 +109,14 @@ const Header = () => {
               {link.label}
             </a>
           ))}
+          <Link
+            to="/admin"
+            onClick={() => setIsMobileMenuOpen(false)}
+            className="flex items-center gap-2 text-sm font-sans font-medium tracking-widest uppercase text-muted-foreground hover:text-foreground transition-colors duration-300"
+          >
+            <Shield size={16} strokeWidth={1.7} />
+            Admin
+          </Link>
         </div>
       </nav>
     </header>
